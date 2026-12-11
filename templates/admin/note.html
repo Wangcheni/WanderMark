@@ -1,0 +1,37 @@
+{% extends "admin/base.html" %}
+{% load ui %}
+{% block admin_title %}{{ record.name }}{% endblock %}
+{% block admin_content %}
+<a class="admin-back" href="{% url 'admin-user' account.pk %}?kind={{ kind }}">{% icon "back" %}{{ account.get_username }}的探索记录</a>
+<div class="admin-heading">
+  <h1>{{ record.name }}</h1>
+  <a class="button button-primary admin-button" href="{% url 'admin-note-export' account.pk kind record.pk %}">{% icon "download" %}导出 Markdown</a>
+</div>
+<article class="admin-card admin-profile">
+  <dl class="admin-facts admin-record-facts">
+    <div><dt>日期</dt><dd>{{ record.date|date:"Y-m-d" }}</dd></div>
+    <div><dt>类型</dt><dd>{% if kind == "places" %}地点 · {{ record.get_category_display }}{% else %}路线{% endif %}</dd></div>
+    {% if record.tags %}
+    <div>
+      <dt>标签</dt>
+      <dd class="tag-list">{% for tag in record.tags %}<span>{{ tag }}</span>{% endfor %}</dd>
+    </div>
+    {% endif %}
+  </dl>
+  {% if kind == "places" %}
+  <h2>笔记</h2>
+  <div class="journal">{% if journal_html %}{{ journal_html|safe }}{% else %}<p class="admin-empty">暂无笔记。</p>{% endif %}</div>
+  {% else %}
+  <h2>路线节点</h2>
+  <ol class="admin-nodes">
+    {% for node in nodes %}
+    <li>
+      {% if node.place %}<strong>{{ node.place }}</strong>{% endif %}
+      <span class="admin-coordinate">{{ node.lat|floatformat:"6u" }}, {{ node.lng|floatformat:"6u" }}</span>
+      {% if node.note %}<div class="admin-node-note">{{ node.note }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</article>
+{% endblock %}

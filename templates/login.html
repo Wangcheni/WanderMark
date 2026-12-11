@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}登录 · WanderMark{% endblock %}
+{% block content %}
+<main class="login-page">
+  <section class="login-card" aria-labelledby="login-title">
+    <div class="brand">
+      <span class="brand-mark" role="img" aria-label="WanderMark" data-tip="WanderMark">{% icon "compass" %}</span>
+    </div>
+    <h1 class="sr-only" id="login-title">登录探索地图</h1>
+    <form class="login-form" method="post" action="{% url 'login' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% for error in form.non_field_errors %}<p class="form-error" role="alert">{{ error }}</p>{% endfor %}
+      <div class="form-field" data-tip="用户名">
+        <label for="id_username">{% icon "user" %}<span class="sr-only">用户名</span></label>
+        {{ form.username }}
+      </div>
+      {% for error in form.username.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+      <div class="form-field" data-tip="密码">
+        <label for="id_password">{% icon "lock" %}<span class="sr-only">密码</span></label>
+        {{ form.password }}
+      </div>
+      {% for error in form.password.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+      <button class="button button-primary icon-button" type="submit" aria-label="登录" data-tip="登录">{% icon "enter" %}</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

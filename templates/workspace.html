@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block assets %}
+<link rel="stylesheet" href="{% static 'maplibre-gl/maplibre-gl.css' %}">
+<script type="module" src="{% static 'wandermark/workspace.js' %}?v=9"></script>
+{% endblock %}
+{% block content %}
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" role="img" aria-label="WanderMark" data-tip="WanderMark">{% icon "compass" %}</span>
+  </div>
+  <div class="search-area" id="search-area">
+    <form class="search-form" id="search-form" role="search">
+      <button class="button icon-button search-submit" type="submit" aria-label="搜索地点" data-tip="搜索地点">{% icon "search" %}</button>
+      <label class="sr-only" for="search-input">搜索地点、道路或店铺</label>
+      <input id="search-input" type="search" maxlength="120" aria-controls="search-results" aria-expanded="false" required>
+      <span class="search-scope" id="search-scope-control" data-tip="搜索范围 · 附近">
+        {% icon "target" %}
+        <select id="search-scope" aria-label="搜索范围">
+          <option value="nearby">附近</option>
+          <option value="all">全部地区</option>
+          <option value="saved">仅我的地点</option>
+        </select>
+      </span>
+    </form>
+    <div class="search-panel" id="search-results" hidden>
+      <p class="search-status" id="search-status" role="status" hidden></p>
+      <ul class="search-list" id="search-list"></ul>
+      <div class="search-footer">
+        <span>地图搜索 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></span>
+        <button class="button button-small icon-button" id="close-search" type="button" aria-label="关闭搜索" data-tip="关闭搜索">{% icon "close" %}</button>
+      </div>
+    </div>
+  </div>
+  <div class="account">
+    {% if user.is_staff %}
+    <a class="button icon-button" href="{% url 'admin-users' %}" aria-label="管理后台" data-tip="管理后台">{% icon "user" %}</a>
+    {% endif %}
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button class="button icon-button" type="submit" aria-label="退出登录" data-tip="退出登录 · {{ user.get_username }}">{% icon "logout" %}</button>
+    </form>
+  </div>
+</header>
+
+<main class="workspace">
+  <aside class="sidebar" id="sidebar" aria-labelledby="sidebar-title" hidden>
+    <h1 class="sr-only" id="sidebar-title">探索记录</h1>
+    <button class="button icon-button panel-close" id="close-panel" type="button" aria-label="关闭记录面板" data-tip="关闭记录面板">{% icon "close" %}</button>
+    <section class="sidebar-screen" id="records" hidden>
+      <div class="record-tabs" role="group" aria-label="记录类型">
+        <button class="icon-button" type="button" aria-pressed="true" data-kind="places" aria-label="地点" data-tip="地点">{% icon "pin" %}</button>
+        <button class="icon-button" type="button" aria-pressed="false" data-kind="routes" aria-label="路线" data-tip="路线">{% icon "route" %}</button>
+      </div>
+      <div id="list-message" class="list-message" role="status">正在读取记录…</div>
+      <button id="retry-records" class="button icon-button" type="button" hidden aria-label="重新加载记录" data-tip="重新加载记录">{% icon "refresh" %}</button>
+      <ul class="record-list" id="record-list"></ul>
+    </section>
+
+    <section class="sidebar-screen" id="detail" hidden>
+      <button class="back-button icon-button" id="back-to-records" type="button" aria-label="返回记录" data-tip="返回记录">{% icon "back" %}</button>
+      <div id="detail-loading" role="status" hidden></div>
+      <div id="detail-data" hidden>
+        <p class="record-type" id="detail-type"></p>
+        <h2 id="detail-title" tabindex="-1"></h2>
+        <p class="record-date" id="detail-date"></p>
+        <div class="tag-list" id="detail-tags" aria-label="标签" hidden></div>
+        <div class="journal" id="detail-journal"></div>
+        <section class="route-nodes" id="detail-nodes" hidden>
+          <h3 class="sr-only">路线节点</h3>
+          <ol class="node-list" id="detail-node-list"></ol>
+        </section>
+        <div class="detail-actions">
+          <button class="button button-primary icon-button" id="edit-record" type="button" aria-label="编辑" data-tip="编辑">{% icon "edit" %}</button>
+          <button class="button button-danger icon-button" id="delete-record" type="button" aria-label="删除" data-tip="删除">{% icon "trash" %}</button>
+        </div>
+      </div>
+      <p class="form-error" id="detail-error" role="alert" hidden></p>
+      <button class="button icon-button" id="retry-detail" type="button" hidden aria-label="重试" data-tip="重试">{% icon "refresh" %}</button>
+    </section>
+
+    <section class="sidebar-screen" id="editor" hidden>
+      <h2 class="sr-only" id="editor-title" tabindex="-1"></h2>
+
+      <form class="record-form" id="record-form">
+        <fieldset id="editor-fields">
+          <div class="form-field" data-tip="名称">
+            <label for="record-name">{% icon "type" %}<span class="sr-only">名称</span></label>
+            <input id="record-name" name="name" maxlength="120" required>
+          </div>
+          <div class="form-field" data-tip="标签 · 用逗号或顿号分隔">
+            <label for="record-tags">{% icon "tag" %}<span class="sr-only">标签</span></label>
+            <input id="record-tags" name="tags" aria-describedby="tag-help">
+            <span class="sr-only" id="tag-help">用逗号或顿号分隔，最多 {{ map_config.maxTags }} 个标签，每个标签最多 {{ map_config.maxTagLength }} 个字符。</span>
+          </div>
+          <div class="form-row">
+            <div class="form-field" data-tip="探索日期">
+              <label for="record-date">{% icon "calendar" %}<span class="sr-only">探索日期</span></label>
+              <input id="record-date" name="date" type="date" min="0001-01-01" max="9999-12-31" required>
+            </div>
+            <div class="form-field" id="category-field" data-tip="地点类型">
+              <label for="record-category">{% icon "grid" %}<span class="sr-only">地点类型</span></label>
+              <select id="record-category" name="category">
+                {% for key, label in map_config.categories.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div id="icon-field">
+            <details class="icon-picker" id="icon-picker">
+              <summary class="button icon-button" id="icon-picker-toggle" aria-label="图钉样式" data-tip="图钉样式">{% icon "pin" %}</summary>
+              <div class="icon-options" role="group" aria-label="图钉样式">
+                {% for key, label in map_config.icons.items %}
+                <button class="button icon-button" type="button" data-pin-icon="{{ key }}" aria-label="{{ label }}" data-tip="{{ label }}" aria-pressed="false">{% icon key %}</button>
+                {% endfor %}
+              </div>
+            </details>
+          </div>
+          <div id="color-field" hidden>
+            <label for="record-color" class="sr-only">路线颜色</label>
+            <div class="route-palette" id="route-palette" role="group" aria-label="常用路线颜色">
+              <span class="field-icon" data-tip="路线颜色">{% icon "palette" %}</span>
+              <button class="route-swatch" type="button" data-color="#9b4c32" aria-label="陶土红"></button>
+              <button class="route-swatch" type="button" data-color="#397f7c" aria-label="青色"></button>
+              <button class="route-swatch" type="button" data-color="#2b61a4" aria-label="蓝色"></button>
+              <button class="route-swatch" type="button" data-color="#8a508d" aria-label="紫色"></button>
+              <button class="route-swatch" type="button" data-color="#ba7824" aria-label="琥珀色"></button>
+              <span data-tip="自定义路线颜色" class="field-control">
+                <input id="record-color" name="color" type="color" aria-label="自定义路线颜色">
+              </span>
+
+            </div>
+          </div>
+          <div id="journal-field">
+            <div class="form-field form-field-text" data-tip="探索日志 · 支持 Markdown">
+              <label for="record-markdown">{% icon "note" %}<span class="sr-only">探索日志</span></label>
+              <textarea id="record-markdown" name="markdown" maxlength="50000" rows="6"></textarea>
+            </div>
+            <div class="journal-tools">
+              <button class="button button-small icon-button" id="insert-image" type="button" aria-label="插入图片" data-tip="插入图片">{% icon "image" %}</button>
+              <input id="journal-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+              <button class="button button-small icon-button" id="preview-markdown" type="button" aria-expanded="false" aria-controls="journal-preview" aria-label="预览 Markdown" data-tip="预览 Markdown">{% icon "eye" %}</button>
+            </div>
+            <div class="journal journal-preview" id="journal-preview" hidden></div>
+          </div>
+          <section class="route-nodes" id="edit-nodes" hidden>
+            <h3 class="sr-only">路线节点</h3>
+            <ol class="node-list" id="edit-node-list"></ol>
+            <div id="node-fields" hidden>
+              <div class="form-field" data-tip="关联到图钉">
+                <label for="node-link">{% icon "link" %}<span class="sr-only">关联到图钉</span></label>
+                <select id="node-link"></select>
+              </div>
+              <div class="form-field form-field-text" data-tip="节点批注">
+                <label for="node-note">{% icon "note" %}<span class="sr-only">节点批注</span></label>
+                <textarea id="node-note" rows="3" maxlength="500"></textarea>
+              </div>
+            </div>
+          </section>
+        </fieldset>
+        <div class="form-error" id="editor-error" role="alert" hidden></div>
+        <div class="detail-actions">
+          <button class="button button-primary icon-button" id="save-record" type="submit" aria-label="保存" data-tip="保存">{% icon "save" %}</button>
+          <button class="button icon-button" id="cancel-editor" type="button" aria-label="取消" data-tip="取消">{% icon "close" %}</button>
+        </div>
+      </form>
+    </section>
+  </aside>
+
+  <section class="map-area" aria-label="探索地图">
+    <div id="map" role="region" aria-label="互动地图"></div>
+    <div class="map-preview" id="map-preview" role="tooltip" hidden>
+      <span class="preview-icon" aria-hidden="true"></span>
+      <div class="preview-content">
+        <strong class="preview-name"></strong>
+        <time class="preview-date"></time>
+        <div class="tag-list" aria-label="标签" hidden></div>
+      </div>
+    </div>
+    <div class="map-tools" role="group" aria-label="地图工具">
+      <div class="tool-group">
+        <button class="button icon-button" id="toggle-records" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="探索记录" data-tip="探索记录">{% icon "records" %}</button>
+        <button class="button icon-button" id="add-place" type="button" aria-label="添加图钉" data-tip="添加图钉">{% icon "pin-add" %}</button>
+        <button class="button button-primary icon-button" id="add-route" type="button" aria-label="绘制路线" data-tip="绘制路线">{% icon "route" %}</button>
+      </div>
+      <div class="tool-group map-mode" role="group" aria-label="地图视角">
+        <button class="button icon-button" id="map-flat" type="button" aria-pressed="true" aria-label="平面地图" data-tip="平面地图">{% icon "flat" %}</button>
+        <button class="button icon-button" id="map-3d" type="button" aria-pressed="false" aria-label="立体地图" data-tip="立体地图">{% icon "cube" %}</button>
+      </div>
+      <div class="tool-group">
+        <button class="button icon-button" id="reset-view" type="button" aria-label="回到起点" data-tip="回到起点">{% icon "home" %}</button>
+        <button class="button icon-button" id="save-view" type="button" aria-label="设为起点" data-tip="设为起点">{% icon "home-save" %}</button>
+      </div>
+      <div class="tool-group">
+        <button class="button icon-button" id="offline-open" type="button" aria-label="离线地图" data-tip="离线地图">{% icon "offline" %}</button>
+        <button class="button icon-button" id="export-map" type="button" aria-label="导出 SVG" data-tip="导出 SVG">{% icon "export" %}</button>
+      </div>
+    </div>
+    <div class="offline-indicator" id="offline-current" hidden>
+      <span id="offline-label" role="status"></span>
+      <button class="button button-small icon-button" id="offline-return" type="button" aria-label="回到离线区域" data-tip="回到离线区域">{% icon "target" %}</button>
+      <button class="button button-small offline-action" id="offline-leave" type="button">{% icon "globe" %}切回在线</button>
+    </div>
+    <div class="map-result" id="map-result" hidden>
+      <span id="map-result-name"></span>
+      <button class="button button-small icon-button" id="mark-search-position" type="button" aria-label="标记这里" data-tip="标记这里">{% icon "pin-add" %}</button>
+      <button class="button button-small icon-button" id="clear-search-position" type="button" aria-label="清除地图搜索标记" data-tip="清除地图搜索标记">{% icon "close" %}</button>
+    </div>
+    <div class="map-message" id="tile-message" role="status" hidden>
+      <span id="tile-message-text">底图加载失败，记录仍可从列表访问。</span>
+      <button class="button button-small icon-button" id="retry-tiles" type="button" aria-label="重试底图" data-tip="重试底图">{% icon "refresh" %}</button>
+    </div>
+    <div class="map-draft" id="map-draft" hidden>
+      <span id="map-draft-text" role="status"></span>
+      <button class="button button-small icon-button" id="add-center" type="button" aria-label="选取地图中心" data-tip="选取地图中心">{% icon "target" %}</button>
+      <button class="button button-small icon-button" id="undo-point" type="button" aria-label="撤销点位 · Ctrl+Z 或 ⌘Z" data-tip="撤销点位 · Ctrl+Z 或 ⌘Z">{% icon "undo" %}</button>
+      <button class="button button-small icon-button" id="clear-points" type="button" hidden aria-label="重绘" data-tip="重绘">{% icon "refresh" %}</button>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog class="confirm offline-dialog" id="offline-dialog" aria-labelledby="offline-title">
+  <header class="offline-header">
+    <h2 class="sr-only" id="offline-title">离线地图</h2>
+    <div class="offline-page-actions">
+      <a class="button button-small offline-action" href="{% url 'offline-manage' %}">{% icon "records" %}管理离线地图</a>
+      <form method="dialog"><button class="button button-small icon-button" type="submit" aria-label="关闭" data-tip="关闭">{% icon "close" %}</button></form>
+    </div>
+  </header>
+  <div class="offline-dialog-actions">
+    <button class="button button-small offline-action" id="offline-online" type="button" hidden>{% icon "globe" %}切回在线地图</button>
+  </div>
+  <details class="offline-download-panel" open>
+    <summary class="button button-small offline-action">{% icon "download" %}下载新区域</summary>
+    <form class="offline-region-search search-form" id="offline-region-search" role="search" aria-label="搜索离线区域">
+      <label for="offline-region-query" class="sr-only">搜索城市、区县或地标</label>
+      <input id="offline-region-query" type="search" maxlength="120" placeholder="搜索城市、区县或地标" aria-controls="offline-regions">
+      <button class="button icon-button search-submit" type="submit" aria-label="搜索离线区域" data-tip="搜索离线区域">{% icon "search" %}</button>
+    </form>
+    <p class="offline-region-status" id="offline-region-status" role="status" hidden></p>
+    <ul class="offline-region-list" id="offline-regions" aria-label="匹配的下载区域"></ul>
+    <button class="button button-small offline-action" id="offline-viewport" type="button">{% icon "target" %}使用当前地图视野</button>
+    <form class="offline-form" id="offline-form" hidden>
+      <p class="offline-selection" id="offline-selection"></p>
+      <div class="form-field" data-tip="区域名称">
+        <label for="offline-name">{% icon "type" %}<span class="sr-only">区域名称</span></label>
+        <input id="offline-name" maxlength="80" required>
+      </div>
+      <div class="form-field" data-tip="最高细节">
+        <label for="offline-zoom">{% icon "grid" %}<span class="sr-only">最高细节</span></label>
+        <select id="offline-zoom"></select>
+      </div>
+      <p class="record-date">每包最多 3,000 张瓦片、50 MB，下载保存在运行 WanderMark 的电脑上。</p>
+      <div class="detail-actions">
+        <button class="button button-small button-primary offline-action" id="offline-download" type="submit">{% icon "download" %}下载区域</button>
+      </div>
+    </form>
+  </details>
+  <p id="offline-status" role="status" class="form-error" hidden></p>
+  <ul id="offline-list" class="offline-list"></ul>
+</dialog>
+<dialog class="confirm" id="delete-dialog" aria-labelledby="delete-title">
+  <form method="dialog">
+    <h2 id="delete-title">删除记录</h2>
+    <p id="delete-prompt"></p>
+    <div class="detail-actions">
+      <button class="button icon-button" value="cancel" autofocus aria-label="取消" data-tip="取消">{% icon "close" %}</button>
+      <button class="button button-danger icon-button" value="delete" aria-label="确认删除" data-tip="确认删除">{% icon "trash" %}</button>
+    </div>
+  </form>
+</dialog>
+{{ map_config|json_script:"map-config" }}
+{% endblock %}

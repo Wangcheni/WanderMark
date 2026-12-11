@@ -1,0 +1,17 @@
+**
+!manage.py
+!requirements.txt
+!package.json
+!package-lock.json
+!wandermark/
+!wandermark/**
+!templates/
+!templates/**
+!static/
+!static/**
+!tests/
+!tests/**
+!scripts/
+!scripts/install_map_assets.py
+**/__pycache__/
+**/*.py[cod]

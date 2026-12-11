@@ -1,0 +1,5 @@
+Django>=5.2,<5.3
+markdown-it-py>=4,<5
+waitress>=3,<4
+whitenoise>=6,<7
+Pillow>=12,<13

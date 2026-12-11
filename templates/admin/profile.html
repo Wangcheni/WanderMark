@@ -1,0 +1,42 @@
+{% extends "admin/base.html" %}
+{% load ui %}
+{% block admin_title %}{{ account.get_username }}{% endblock %}
+{% block admin_content %}
+<a class="admin-back" href="{% url 'admin-users' %}">{% icon "back" %}用户列表</a>
+<div class="admin-heading">
+  <h1>{{ account.get_username }}</h1>
+  <a class="button button-primary admin-button" href="{% url 'admin-user-export' account.pk %}">{% icon "download" %}导出全部 Markdown</a>
+</div>
+<section class="admin-card admin-profile" aria-labelledby="profile-title">
+  <h2 id="profile-title">用户资料</h2>
+  <dl class="admin-facts">
+    <div><dt>姓名</dt><dd>{{ account.get_full_name|default:"—" }}</dd></div>
+    <div><dt>邮箱</dt><dd>{{ account.email|default:"—" }}</dd></div>
+    <div><dt>角色</dt><dd>{% if account.is_staff %}管理员{% else %}普通用户{% endif %}</dd></div>
+    <div><dt>状态</dt><dd>{% if account.is_active %}启用{% else %}停用{% endif %}</dd></div>
+    <div><dt>创建时间</dt><dd>{{ account.date_joined|date:"Y-m-d H:i" }}</dd></div>
+    <div><dt>最近登录</dt><dd>{{ account.last_login|date:"Y-m-d H:i"|default:"尚未登录" }}</dd></div>
+  </dl>
+</section>
+<section class="admin-card admin-profile" aria-labelledby="notes-title">
+  <h2 id="notes-title">探索记录</h2>
+  <nav class="admin-tabs" aria-label="记录类型">
+    <a href="?kind=places"{% if kind == "places" %} aria-current="page"{% endif %}>{% icon "pin" %}地点 <span>{{ place_count }}</span></a>
+    <a href="?kind=routes"{% if kind == "routes" %} aria-current="page"{% endif %}>{% icon "route" %}路线 <span>{{ route_count }}</span></a>
+  </nav>
+  <ul class="admin-notes">
+    {% for record in page %}
+    <li>
+      <a class="admin-note-title" href="{% url 'admin-note' account.pk kind record.pk %}">
+        <strong>{{ record.name }}</strong>
+        <time datetime="{{ record.date|date:'Y-m-d' }}">{{ record.date|date:"Y-m-d" }}</time>
+      </a>
+      <a class="button icon-button" href="{% url 'admin-note-export' account.pk kind record.pk %}" aria-label="导出 {{ record.name }}" data-tip="导出 Markdown">{% icon "download" %}</a>
+    </li>
+    {% empty %}
+    <li class="admin-empty">没有{% if kind == "places" %}地点{% else %}路线{% endif %}记录。</li>
+    {% endfor %}
+  </ul>
+  {% include "admin/pagination.html" %}
+</section>
+{% endblock %}

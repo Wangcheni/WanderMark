@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% load ui %}
+{% block admin_title %}创建用户{% endblock %}
+{% block admin_content %}
+<a class="admin-back" href="{% url 'admin-users' %}">{% icon "back" %}用户列表</a>
+<div class="admin-heading"><h1>创建用户</h1></div>
+<form method="post" class="admin-card admin-user-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+  <div class="admin-field">
+    {{ field.label_tag }}
+    {{ field }}
+    {% if field.help_text %}<div class="admin-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+    {{ field.errors }}
+  </div>
+  {% endfor %}
+  <div class="admin-form-actions">
+    <button class="button button-primary admin-button" type="submit">{% icon "save" %}创建用户</button>
+    <a class="button admin-button" href="{% url 'admin-users' %}">取消</a>
+  </div>
+</form>
+{% endblock %}

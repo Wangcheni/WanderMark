@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}删除离线地图 · WanderMark{% endblock %}
+{% block content %}
+<main class="offline-page offline-delete-page">
+  <h1 class="sr-only">删除离线地图</h1>
+  {% if busy %}
+  <p>「{{ pack.name }}」正在排队或下载，完成后可以删除。</p>
+  <a class="button icon-button" href="{% url 'offline-manage' %}" aria-label="返回管理" data-tip="返回管理">{% icon "back" %}</a>
+  {% elif error %}
+  <p class="form-error" role="alert">{{ error }}</p>
+  <a class="button icon-button" href="{% url 'offline-manage' %}" aria-label="返回管理" data-tip="返回管理">{% icon "back" %}</a>
+  {% else %}
+  <p>删除「{{ pack.name }}」及服务器上已保存的瓦片？</p>
+  <form method="post" class="offline-page-actions">
+    {% csrf_token %}
+    <a class="button icon-button" href="{% url 'offline-manage' %}" aria-label="取消" data-tip="取消">{% icon "close" %}</a>
+    <button class="button button-danger icon-button" type="submit" aria-label="确认删除" data-tip="确认删除">{% icon "trash" %}</button>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}

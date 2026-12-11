@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block title %}{% block admin_title %}管理后台{% endblock %} · WanderMark{% endblock %}
+{% block assets %}<link rel="stylesheet" href="{% static 'wandermark/admin.css' %}">{% endblock %}
+{% block content %}
+<header class="admin-header">
+  <div class="admin-width admin-header-content">
+    <a class="admin-brand" href="{% url 'admin-users' %}">
+      <span class="admin-mark">{% icon "compass" %}</span>
+      <span>WanderMark <small>管理后台</small></span>
+    </a>
+    <a class="button admin-button" href="{% url 'workspace' %}">{% icon "flat" %}返回地图</a>
+  </div>
+</header>
+<main class="admin-width admin-main">
+  {% block admin_content %}{% endblock %}
+</main>
+{% endblock %}

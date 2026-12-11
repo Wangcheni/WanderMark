@@ -1,0 +1,38 @@
+{% extends "admin/base.html" %}
+{% load ui %}
+{% block admin_title %}用户{% endblock %}
+{% block admin_content %}
+<div class="admin-heading">
+  <h1>用户</h1>
+  <a class="button button-primary admin-button" href="{% url 'admin-user-add' %}">{% icon "user" %}创建用户</a>
+</div>
+<section class="admin-card" aria-label="用户列表">
+  <form method="get" class="admin-search" role="search">
+    <label class="sr-only" for="user-search">搜索用户名、姓名或邮箱</label>
+    <input type="search" id="user-search" name="q" value="{{ query }}" maxlength="150" placeholder="用户名、姓名或邮箱">
+    <button class="button icon-button" type="submit" data-tip="搜索用户" aria-label="搜索用户">{% icon "search" %}</button>
+    {% if query %}<a class="button icon-button" href="{% url 'admin-users' %}" data-tip="清空搜索" aria-label="清空搜索">{% icon "close" %}</a>{% endif %}
+  </form>
+  <div class="admin-table-scroll">
+    <table class="admin-table">
+      <thead>
+        <tr><th scope="col">用户名</th><th scope="col">姓名</th><th scope="col">邮箱</th><th scope="col">角色</th><th scope="col">状态</th></tr>
+      </thead>
+      <tbody>
+        {% for account in page %}
+        <tr>
+          <th scope="row"><a href="{% url 'admin-user' account.pk %}">{{ account.get_username }}</a></th>
+          <td>{{ account.get_full_name|default:"—" }}</td>
+          <td>{{ account.email|default:"—" }}</td>
+          <td>{% if account.is_staff %}<span class="admin-role">管理员</span>{% else %}普通用户{% endif %}</td>
+          <td>{% if account.is_active %}启用{% else %}停用{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="admin-empty">没有匹配的用户。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "admin/pagination.html" %}
+</section>
+{% endblock %}

@@ -1,0 +1,25 @@
+# Local application data and secrets
+/.local/
+/data/
+/offline/
+secret-key
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.mbtiles
+*.mbtiles-*
+
+# Local tool configuration
+/.agents/
+/.codex/
+/.aws/
+
+# Generated files
+node_modules/
+__pycache__/
+*.py[cod]
+.coverage

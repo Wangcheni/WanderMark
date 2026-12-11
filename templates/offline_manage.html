@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}离线地图管理 · WanderMark{% endblock %}
+{% block content %}
+<main class="offline-page">
+  <header class="offline-page-header">
+    <div>
+      <h1 class="sr-only">离线地图管理</h1>
+      <p>{{ ready_count }} 个已保存 · 瓦片数据 {{ total_mb|floatformat:1 }} MB</p>
+    </div>
+    <div class="offline-page-actions">
+      <a class="button icon-button" href="{% url 'offline-manage' %}" aria-label="刷新列表" data-tip="刷新列表">{% icon "refresh" %}</a>
+      <a class="button button-primary icon-button" href="{% url 'workspace' %}" aria-label="返回地图" data-tip="返回地图">{% icon "back" %}</a>
+    </div>
+  </header>
+  {% if deleted %}<p class="offline-notice" role="status">离线地图已删除。</p>{% endif %}
+  <ul class="offline-list offline-inventory">
+    {% for item in items %}
+    <li>
+      <div>
+        <h2>{{ item.name }}</h2>
+        <small>{{ item.label }} · {{ item.done }}/{{ item.total }} 张 · {{ item.size_mb|floatformat:1 }} MB · 最高 {{ item.zoom }} 级</small>
+        <small>创建于 {{ item.created_at|date:"Y-m-d H:i" }}</small>
+        {% if item.error %}<small class="form-error">{{ item.error }}</small>{% endif %}
+        {% if item.busy and item.total %}
+        <progress value="{{ item.done }}" max="{{ item.total }}" aria-label="{{ item.name }}下载进度"></progress>
+        {% endif %}
+      </div>
+      <div class="offline-page-actions">
+        {% if item.state == "ready" %}
+        <a class="button button-small icon-button" href="{% url 'offline-archive' item.id %}" aria-label="保存 MBTiles" data-tip="保存 MBTiles">{% icon "download" %}</a>
+        {% endif %}
+        {% if not item.busy %}
+        <a class="button button-small button-danger icon-button" href="{% url 'offline-delete' item.id %}" aria-label="删除 {{ item.name }}" data-tip="删除">{% icon "trash" %}</a>
+        {% endif %}
+      </div>
+    </li>
+    {% empty %}
+    <li>暂无离线地图。可返回地图，打开「离线地图」下载区域。</li>
+    {% endfor %}
+  </ul>
+</main>
+{% endblock %}
